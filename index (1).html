@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Surat dari Dino</title>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+body{font-family:'Pixelify Sans',monospace;background:repeating-linear-gradient(90deg,#3b2a4a 0 44px,#33233f 44px 88px);min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 10px calc(14px + env(safe-area-inset-bottom));color:#fff}
+h1{font-size:2rem;text-shadow:0 4px #1d1228}
+#screen{position:relative;width:min(100%,400px,52vh);border:5px solid #1d1228}
+canvas{display:block;width:100%;image-rendering:pixelated}
+#dlg{position:absolute;left:6px;right:6px;bottom:6px;background:#fbe9c8;border:4px solid #9a6a4f;color:#2f1b30;padding:10px;display:none;gap:10px}
+#face{width:56px;height:56px;flex:none;background:#b08a86;border:3px solid #2f1b30}
+#who{color:#a03c3c;font-weight:700}
+#opts button{display:block;margin-top:8px;font:700 1rem 'Pixelify Sans',monospace;background:none;border:0;border-bottom:3px solid #c0453f;color:#2f1b30;padding:4px 0}
+#pad{width:min(100%,400px);display:flex;justify-content:space-between;align-items:center}
+#dpad{display:grid;grid-template:repeat(3,48px)/repeat(3,48px)}
+#pad button{font:700 1.2rem 'Pixelify Sans',monospace;color:#fff;background:#56657a;border:3px solid #1d1228;touch-action:none}
+#pad #check{width:96px;height:96px;background:#b0443f}
+</style>
+</head>
+<body>
+<h1>Surat dari Dino</h1>
+<div id="screen">
+  <canvas id="c" width="176" height="192"></canvas>
+  <div id="dlg"><canvas id="face" width="12" height="12"></canvas><div><p id="who"></p><p id="text"></p><div id="opts"></div></div></div>
+</div>
+<div id="pad">
+  <div id="dpad">
+    <button data-d="0,-1" style="grid-area:1/2" aria-label="Atas">▲</button>
+    <button data-d="-1,0" style="grid-area:2/1" aria-label="Kiri">◀</button>
+    <button data-d="1,0" style="grid-area:2/3" aria-label="Kanan">▶</button>
+    <button data-d="0,1" style="grid-area:3/2" aria-label="Bawah">▼</button>
+  </div>
+  <button id="check">Check</button>
+</div>
+<script>
+const $=id=>document.getElementById(id), g=$("c").getContext("2d");
+const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x|0,y|0,w,h)};
+const BODY=["...hhhhhh...","..hhhhhhhh..",".hhhhhhhhhh.",".hhsssssshh.",".hsssssssshh",".hssessessh.",".hssessessh.",".hpsssssspH.","..hsssssshh.","...cccccc...","..cccccccc..",".sccccccccs.",".s.cccccc.s.","...cccccc...","...ll..ll...","...ll..ll..."];
+const BOY=["............","...hhhhhh...","..hhhhhhhh..","..hhhhhhhh..","..hsssssshh.","..sessesss..","..sessesss..","..spsssssp..","...ssssss..."].concat(BODY.slice(9));
+const look=k=>k=="jama"?BOY:BODY;
+const DINO=["..........GGGGG.","..........GGGeG.","..........GGGGGG","..........GGG...","G...y.y.y.GGG...","GG.GGGGGGGGGG...",".GGGGGGGGGGGGG..","..GGGGbbbbbGG.G.","....GGbbbbGG....","....GG....GG....","....GG....GG...."];
+function sprite(rows,x,y,pal,ctx=g){rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!="."){ctx.fillStyle=pal[ch];ctx.fillRect((x|0)+i,(y|0)+j,1,1)}}))}
+const skin=(h,c)=>({h,H:h,c,s:"#ffd9b3",e:"#2f1b30",p:"#f49a9a",l:"#3a2b45"});
+const P={jama:skin("#3b2533","#4f9d69"),sasta:skin("#1f1a2e","#5576b8"),cilok:skin("#6b4a35","#f0b23f"),es:skin("#8a3f3f","#6fc2a4")};
+const dinoPal=c=>({G:c,e:"#2f1b30",b:"#fbe9a8",y:"#ff8a5c"});
+const W=640;
+// [karakter, nama, teks] — ubah cerita dan isi surat di sini
+const STEPS=[
+ {x:60,label:"pamflet",d:[["jama","Jama","Eh, ada pamflet. “Parade kereta dinosaurus, hari ini di Taman Kota!”"],["jama","Jama","Mumpung libur, aku mau lihat ah."]]},
+ {x:170,label:"bunga",d:[["jama","Jama","Wah, taman bunganya lagi mekar. Cantik banget."]]},
+ {x:270,label:"cilok",d:[["cilok","Abang cilok","Mas, ini cilok buat kamu. Gratis!"],["jama","Jama","Hah, serius? Makasih, Bang!"]]},
+ {x:370,label:"es",d:[["es","Penjual es","Mau es apa, Kak?"],["jama","Jama","Ada mintchoco! Aku beli satu."]]},
+ {x:500,label:"parade",d:[["jama","Jama","Itu paradenya! Dinonya lucu-lucu banget."]]}
+];
+const LETTER=[["jama","Jama","Dino terakhir berhenti… dia kasih aku surat?"],["jama","Surat","“Jama, maaf untuk hal-hal yang dulu bikin kita jauh. Aku masih sayang kamu, dan mau coba lagi dengan lebih baik.”"]];
+let x,y,step,mode,dinoX,sastaY,queue,after,dir=[0,0],t=0;
+function reset(){x=24;y=130;step=0;mode="walk";dinoX=W+10;sastaY=null;queue=[];$("dlg").style.display="none"}
+function say(lines,done){queue=[...lines];after=done;mode="talk";next()}
+function next(){
+  const l=queue.shift();
+  if(!l){$("dlg").style.display="none";mode="walk";after&&after();return}
+  const [k,who,text,opts]=l;
+  $("dlg").style.display="flex";$("who").textContent=who;$("text").textContent=text;
+  const f=$("face").getContext("2d");f.clearRect(0,0,12,12);sprite(look(k),0,0,P[k],f);
+  $("opts").replaceChildren(...(opts||[]).map(([label,fn])=>{const b=document.createElement("button");b.textContent="▶ "+label;b.onclick=e=>{e.stopPropagation();fn()};return b}));
+}
+function confess(){
+  say([["sasta","Sasta","Jama… ini bunga buat kamu. Mau balikan sama aku?",[
+    ["Mau!",()=>say([["sasta","Sasta","Makasih, Jama. Yuk, nonton parade bareng. 💖"]],reset)],
+    ["Aku pikir-pikir dulu",()=>say([["sasta","Sasta","Nggak apa-apa, ambil waktumu. Bunganya tetap buat kamu."]],reset)]]]]);
+}
+function check(){
+  if(mode=="talk"){if(!$("opts").children.length)next();return}
+  const s=STEPS[step];
+  if(mode!="walk"||!s||Math.abs(x-s.x)>26)return;
+  say(s.d,()=>{if(++step==STEPS.length)mode="parade"});
+}
+function flower(fx,fy,c){R(fx+1,fy+3,1,4,"#3f7a3f");R(fx,fy,3,3,c);R(fx+1,fy+1,1,1,"#ffe066")}
+function cart(cx,c){R(cx-16,78,32,4,c);R(cx-14,82,2,16,"#2f1b30");R(cx+12,82,2,16,"#2f1b30");R(cx-16,98,32,14,c);R(cx-13,112,7,7,"#2f1b30");R(cx+7,112,7,7,"#2f1b30")}
+function draw(){
+  t++;
+  if(mode=="walk"){x=Math.max(2,Math.min(W-14,x+dir[0]*1.4));y=Math.max(100,Math.min(170,y+dir[1]*1.4))}
+  if(mode=="parade"){dinoX-=1.5;if(dinoX+114<=x+22){mode="talk";say(LETTER,()=>{sastaY=200;mode="arrive"})}}
+  if(mode=="arrive"){sastaY-=1;if(sastaY<=y){sastaY=y;confess()}}
+  const cam=Math.max(0,Math.min(W-176,x-82))|0;
+  g.setTransform(1,0,0,1,0,0);R(0,0,176,192,"#9fd8f5");g.translate(-cam,0);
+  R(0,60,W,132,"#8cc66a");R(0,122,W,40,"#e6cf9b");
+  R(6,50,44,50,"#f2b880");R(2,40,52,14,"#a8493f");R(22,74,14,26,"#6b4a35");
+  R(62,110,9,11,"#fff6dc");R(64,113,5,1,"#a03c3c");
+  for(let i=0;i<26;i++)flower(145+(i*17)%60,70+(i*13)%42,["#ff6f91","#fff","#b98cff"][i%3]);
+  cart(270,"#d9534f");sprite(BODY,288,100,P.cilok);
+  cart(370,"#6fc2a4");R(365,68,8,10,"#aef0d1");sprite(BODY,388,100,P.es);
+  for(let i=450;i<W;i+=16){R(i,66,10,6,["#ff6f91","#ffe066","#6fb6ff"][(i/16|0)%3]);R(i,65,16,1,"#2f1b30")}
+  if(step>=STEPS.length)["#7cc47a","#8fb8ff","#c79bea","#ffb25c"].forEach((c,i)=>{const dx=dinoX+i*32,dy=106+Math.sin(t/8+i)*2;sprite(DINO,dx,dy,dinoPal(c));R(dx+3,dy+12,10,3,"#a8493f")});
+  const bob=mode=="walk"&&(dir[0]||dir[1])?(t>>3)%2:0;
+  sprite(BOY,x,y-bob,P.jama);
+  if(sastaY!==null){sprite(BODY,x-18,sastaY,P.sasta);flower(x-8,sastaY+7,"#ff6f91");flower(x-6,sastaY+5,"#fff")}
+  const s=STEPS[step];
+  if(s&&mode=="walk"){const my=(s.label=="pamflet"?96:58)+(t>>4)%2*3;R(s.x+4,my,3,8,"#c0453f");R(s.x+4,my+10,3,3,"#c0453f")}
+  g.setTransform(1,0,0,1,0,0);
+  if(s&&mode=="walk"){g.fillStyle="#2f1b30";g.font="9px monospace";g.fillText("Cari: "+s.label+(Math.abs(x-s.x)<=26?" (Check!)":" →"),5,12)}
+  requestAnimationFrame(draw);
+}
+document.querySelectorAll("[data-d]").forEach(b=>{
+  b.onpointerdown=()=>dir=b.dataset.d.split(",").map(Number);
+  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>dir=[0,0];
+});
+$("check").onclick=check;$("dlg").onclick=check;
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+onkeydown=e=>{if(KEYS[e.key]){dir=KEYS[e.key];e.preventDefault()}else if(e.key=="Enter"){e.preventDefault();check()}};
+onkeyup=e=>{if(KEYS[e.key])dir=[0,0]};
+reset();draw();
+</script>
+</body>
+</html>
